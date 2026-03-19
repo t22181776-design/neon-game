@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<title>Neon Jump Ultra</title>
+<style>
+body { margin:0; overflow:hidden; background:#000; font-family:monospace; }
+canvas { display:block; }
+#ui {
+ position:fixed; top:10px; left:10px;
+ color:#0ff; font-size:18px;
+ text-shadow:0 0 10px #0ff, 0 0 20px #0ff;
+}
+#gameOver {
+ position:fixed; top:50%; left:50%; transform:translate(-50%,-50%);
+ color:#fff; font-size:40px; text-align:center;
+ text-shadow:0 0 20px #f0f;
+ display:none;
+}
+</style>
+</head>
+<body>
+<div id="ui">Score: <span id="score">0</span> | Speed: <span id="speed">1</span></div>
+<div id="gameOver">💀 GAME OVER<br><small>Click để chơi lại</small></div>
+<canvas id="gameCanvas"></canvas>
+<script>
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+canvas.width = innerWidth;
+canvas.height = innerHeight;
+
+let player = { x:120, y:0, size:40, vel:0, jump:-13, grounded:false };
+let gravity = 0.6;
+let obstacles = [];
+let particles = [];
+let frame = 0;
+let score = 0;
+let speed = 6;
+let gameOver = false;
+
+function neonRect(x,y,s,color){
+ ctx.shadowBlur=25;
+ ctx.shadowColor=color;
+ ctx.fillStyle=color;
+ ctx.fillRect(x,y,s,s);
+ ctx.shadowBlur=0;
+}
+
+function drawBackground(){
+ let grad = ctx.createLinearGradient(0,0,canvas.width,canvas.height);
+ grad.addColorStop(0,"#020024");
+ grad.addColorStop(0.5,"#090979");
+ grad.addColorStop(1,"#00d4ff");
+ ctx.fillStyle = grad;
+ ctx.fillRect(0,0,canvas.width,canvas.height);
+}
+
+function drawPlayer(){ neonRect(player.x, player.y, player.size, "#00ffff"); }
+
+function updatePlayer(){
+ player.vel += gravity;
+ player.y += player.vel;
+ if(player.y + player.size >= canvas.height-60){
+  player.y = canvas.height-60-player.size;
+  player.vel=0; player.grounded=true;
+ } else player.grounded=false;
+}
+
+function spawnObstacle(){
+ let size = Math.random()*40+20;
+ obstacles.push({ x:canvas.width, y:canvas.height-60-size, size });
+}
+
+function updateObstacles(){
+ obstacles.forEach(o=>o.x -= speed);
+ obstacles = obstacles.filter(o=>o.x+o.size>0);
+ if(frame % 70 === 0) spawnObstacle();
+}
+
+function drawObstacles(){
+ obstacles.forEach(o=> neonRect(o.x,o.y,o.size,"#ff00ff"));
+}
+
+function checkCollision(){
+ for(let o of obstacles){
+  if(player.x<o.x+o.size && player.x+player.size>o.x && player.y<o.y+o.size && player.y+player.size>o.y){
+   gameOver = true;
+   document.getElementById("gameOver").style.display = "block";
+  }
+ }
+}
+
+function spawnParticle(x,y){
+ particles.push({x,y, vx:(Math.random()-0.5)*6, vy:(Math.random()-0.5)*6, life:40});
+}
+
+function updateParticles(){
+ particles.forEach(p=>{ p.x+=p.vx; p.y+=p.vy; p.life--; });
+ particles = particles.filter(p=>p.life>0);
+}
+
+function drawParticles(){
+ particles.forEach(p=>{
+  ctx.shadowBlur=20;
+  ctx.shadowColor="#0ff";
+  ctx.fillStyle="#0ff";
+  ctx.beginPath(); ctx.arc(p.x,p.y,2,0,Math.PI*2); ctx.fill();
+  ctx.shadowBlur=0;
+ });
+}
+
+function drawWave(){
+ ctx.beginPath();
+ ctx.strokeStyle="#0ff";
+ ctx.shadowBlur=20;
+ ctx.shadowColor="#0ff";
+ ctx.moveTo(0,canvas.height/2);
+ for(let i=0;i<canvas.width;i+=15){
+  ctx.lineTo(i, canvas.height/2 + Math.sin((i+frame)*0.02)*40);
+ }
+ ctx.stroke();
+ ctx.shadowBlur=0;
+}
+
+function loop(){
+ if(gameOver) return;
+ drawBackground();
+ drawWave();
+ drawPlayer();
+ drawObstacles();
+ drawParticles();
+
+ updatePlayer();
+ updateObstacles();
+ updateParticles();
+ checkCollision();
+
+ if(frame%4===0) spawnParticle(player.x, player.y+player.size);
+
+ score++;
+ if(frame%250===0) speed+=0.5;
+
+ document.getElementById("score").innerText = score;
+ document.getElementById("speed").innerText = speed.toFixed(1);
+
+ frame++;
+ requestAnimationFrame(loop);
+}
+
+function jump(){
+ if(player.grounded){ player.vel = player.jump; }
+}
+
+window.addEventListener("click",()=>{
+ if(gameOver){ location.reload(); }
+ else jump();
+});
+window.addEventListener("keydown",e=>{
+ if(e.code==="Space"){
+  if(gameOver) location.reload();
+  else jump();
+ }
+});
+
+window.addEventListener("resize",()=>{
+ canvas.width=innerWidth; canvas.height=innerHeight;
+});
+
+loop();
+</script>
+</body>
+</html>
+
+
+
+
+
